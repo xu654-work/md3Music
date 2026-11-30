@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart' as services;
@@ -6,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:md3music/data/models/song.dart';
+import 'package:md3music/core/services/desktop_lyric_service.dart';
 import 'package:md3music/data/repositories/history_repository.dart';
 import 'package:md3music/providers/player_provider.dart';
 import 'package:md3music/widgets/player_artwork_image.dart';
@@ -14,6 +17,13 @@ import '../support/controlled_audio_service.dart';
 
 /// 队列面板的编辑 / 删除 / 排序：与歌单详情页同一套模型。
 void main() {
+  // DesktopLyricService 单例首次构造会起 5s 周期巡检 Timer；若在用例的
+  // FakeAsync 区里首次构造，收尾检查会因为 pending timer 判失败。
+  // 与 bottom_bar_form_flight_test.dart 同口径：在根 Zone 预热。
+  setUpAll(() {
+    Zone.root.run<void>(() => DesktopLyricService.instance);
+  });
+
   Song song(String id, String title, {int seconds = 60}) => Song(
     id: id,
     title: title,
