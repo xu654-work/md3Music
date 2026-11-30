@@ -179,6 +179,8 @@ jobs:
       - name: Verify APKs
         run: |
           set -euo pipefail
+          # 打印每条断言的实际取值，失败时无需再猜是哪一项不匹配。
+          set -x
           apk_dir="build/app/outputs/flutter-apk"
           ls -lh "$apk_dir"/
           aapt2="$ANDROID_HOME/build-tools/36.0.0/aapt2"
@@ -195,13 +197,20 @@ jobs:
           native_code() { "$aapt2" dump badging "$1" | sed -n "s/^native-code: //p"; }
           impeller_val() {
             "$aapt2" dump xmltree "$1" --file AndroidManifest.xml > "$RUNNER_TEMP/manifest.txt"
-            # aapt2 对 EnableImpeller 行的下一行 android:value 输出形如：
-            #   (type 1)0xffffffff (true)  → Impeller 启用
-            #   (type 1)0x0 (false)         → Skia（关闭 Impeller）
-            local line
-            line=$(sed -n "/io.flutter.embedding.android.EnableImpeller/,+1p" "$RUNNER_TEMP/manifest.txt" | tail -1)
-            if echo "$line" | grep -q '0xffffffff'; then echo "true"
-            else echo "false"; fi
+            # 与 main.yml 同口径：aapt2 的属性输出顺序不保证，且资源 ID 里可能
+            # 含 "0x0" 子串；只取 android:value 等号后的取值再判断。
+            local block raw
+            block=$(sed -n '/io\.flutter\.embedding\.android\.EnableImpeller/,/^ *E: /p' \
+                    "$RUNNER_TEMP/manifest.txt" | grep -m1 'android:value' || true)
+            raw=$(printf '%s\n' "$block" | sed -n 's/.*android:value(0x[0-9a-fA-F]*)//p')
+            raw=${raw//\"/}
+            case "$raw" in
+              *=true*|*0xffffffff*) echo "true" ;;
+              *=false*|*0x12\)0x0*|*=0x0) echo "false" ;;
+              *)
+                echo "impeller_val: 无法识别的 EnableImpeller 值: [$raw]" >&2
+                echo "unknown" ;;
+            esac
           }
           # 产物已在上一步改为 ASCII 发布名（规则与本文件 Rename 步骤同步）
           lite_apk="$apk_dir/MD3Music-${VER}-standard-arm64-v8a.apk"
