@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:md3music/widgets/apple_lyrics/layout/lyric_layout.dart';
 import 'package:md3music/widgets/apple_lyrics/layout/lyric_preferences.dart';
@@ -90,11 +92,17 @@ void main() {
       );
     });
 
-    test('默认值落在当前平台范围正中（两侧对称可调）', () {
+    test('默认值落在当前平台范围内（Windows/安卓两侧对称可调）', () {
       final lo = LyricPreferences.minAlignPositionForCurrentPlatform;
       final hi = LyricPreferences.maxAlignPositionForCurrentPlatform;
-      final mid = LyricPreferences.defaultAlignPositionForCurrentPlatform;
-      expect(mid, closeTo((lo + hi) / 2, 1e-9));
+      final def = LyricPreferences.defaultAlignPositionForCurrentPlatform;
+      expect(def, greaterThanOrEqualTo(lo));
+      expect(def, lessThanOrEqualTo(hi));
+      // 只有 Windows/安卓把下沿放宽到 0.05，使 0.35 正好是 0.05~0.65 的中点；
+      // 其他平台沿用全局 0.15~0.65，默认 0.35 不居中，不能套用对称断言。
+      if (Platform.isWindows || Platform.isAndroid) {
+        expect(def, closeTo((lo + hi) / 2, 1e-9));
+      }
     });
 
     test('滑块步长为 0.01（安卓基线常量）', () {

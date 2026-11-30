@@ -66,6 +66,12 @@ android {
             java.srcDirs("src/stemsep/kotlin", "src/depth3d/kotlin")
             assets.srcDirs(stemAssetDir, "src/depth3d/assets")
         }
+        // 端侧分离单测依赖 src/stemsep/kotlin（仅 full flavor 挂载），放在
+        // src/testFull 只对 full 变体编译；否则 lite/tv 的 unitTest 会因找不到
+        // MssEngine / MssInterpreter / StemSeparateSession 而编译失败。
+        getByName("testFull") {
+            java.srcDirs("src/testFull/java")
+        }
     }
 
     // full 包带分离能力，缺模型会产出「UI 有开关、点了没声」的残包：构建前就拦住。
